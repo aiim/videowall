@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Elegant Video Wall Configurator</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: #0f0f0f;
+        color: #eee;
+        font-family: "Segoe UI", sans-serif;
+        height: 100vh;
+        width: 100vw;
+        overflow: hidden;
+      }
+      #config-button {
+        position: fixed;
+        top: 10px;
+        right: 10px;
+        z-index: 10;
+        padding: 4px 8px;
+        background: #333;
+        color: white;
+        font-size: 14px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      #config-panel {
+        animation: fadeIn 0.3s ease-in-out;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: rgba(0, 0, 0, 0.6);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 100;
+      }
+      #config-form {
+        background: #1e1e1e;
+        padding: 2rem;
+        border-radius: 12px;
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        width: 400px;
+      }
+      #config-form input,
+      #config-form button,
+      #config-form select {
+        padding: 0.6rem;
+        font-size: 1rem;
+        border: none;
+        border-radius: 4px;
+      }
+      #config-form input,
+      #config-form select {
+        background: #333;
+        color: white;
+      }
+      #config-form button {
+        background: #007acc;
+        color: white;
+        cursor: pointer;
+      }
+      #wall {
+        width: 100vw;
+        height: 100vh;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        grid-template-rows: repeat(2, 1fr);
+        gap: 2px;
+        background: #000;
+      }
+      .tv {
+        position: relative;
+        border: 1px solid #333;
+        background: black;
+      }
+      .tv iframe {
+        width: 100%;
+        height: 100%;
+        border: none;
+      }
+      .set-link {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        padding: 3px 6px;
+        font-size: 0.75rem;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid #999;
+        color: #eee;
+        cursor: pointer;
+        border-radius: 4px;
+        z-index: 1;
+      }
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: scale(0.95);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <button id="config-button" onclick="openConfigPanel()">⚙️</button>
+
+    <div id="config-panel">
+      <form id="config-form" onsubmit="saveConfig(event)">
+        <label
+          >Posisi Layar:
+          <select id="preset">
+            <option value="1,1,1">TV 1</option>
+            <option value="1,2,1">TV 2</option>
+            <option value="1,3,1">TV 3</option>
+            <option value="1,4,1">TV 4</option>
+            <option value="2,1,1">TV 5</option>
+            <option value="2,2,1">TV 6</option>
+            <option value="2,3,1">TV 7</option>
+            <option value="2,4,1">TV 8</option>
+            <option value="1,1,2">TV 1-2 (gabung)</option>
+            <option value="1,2,2">TV 2-3 (gabung)</option>
+            <option value="1,3,2">TV 3-4 (gabung)</option>
+            <option value="2,1,2">TV 5-6 (gabung)</option>
+            <option value="2,2,2">TV 6-7 (gabung)</option>
+            <option value="2,3,2">TV 7-8 (gabung)</option>
+            <option value="1,1,4">Baris 1 Penuh</option>
+            <option value="2,1,4">Baris 2 Penuh</option>
+          </select>
+        </label>
+        <label
+          >Link
+          <input
+            type="text"
+            id="slotLink"
+            placeholder="https://example.com/embed/..."
+        /></label>
+        <label
+          >Reload (sec)
+          <input type="number" id="slotReload" placeholder="Contoh: 30"
+        /></label>
+        <button type="submit">➕ Add</button>
+        <button type="button" onclick="closeConfigPanel()">❌ Cancel</button>
+        <button type="button" onclick="resetWall()" style="background: #cc0000">
+          🧹 Reset
+        </button>
+      </form>
+    </div>
+
+    <div id="wall"></div>
+
+    <script>
+      function closeConfigPanel() {
+        configPanel.style.display = "none";
+      }
+      const wall = document.getElementById("wall");
+      const configPanel = document.getElementById("config-panel");
+      const preset = document.getElementById("preset");
+      const urls = {},
+        reloads = {},
+        timers = {};
+      let slots = [];
+
+      function openConfigPanel() {
+        configPanel.style.display = "flex";
+      }
+
+      function resetWall() {
+        slots = [];
+        renderWall();
+      }
+
+      function saveConfig(e) {
+        e.preventDefault();
+        const [row, start, span] = preset.value.split(",").map(Number);
+        let id = `slot-${Date.now()}`;
+        let link = document.getElementById("slotLink").value.trim();
+        const reload = parseInt(document.getElementById("slotReload").value);
+
+        if (start + span - 1 > 4) return alert("Invalid input");
+
+        if (!link) {
+          link = `https://example.com/view?row=${row}&col=${start}&span=${span}`;
+        }
+
+        urls[id] = link;
+        reloads[id] = isNaN(reload) ? 0 : reload;
+        slots.push({ row, start, span, id });
+        closeConfigPanel();
+        renderWall();
+      }
+
+      function renderWall() {
+        wall.innerHTML = "";
+        const used = new Set();
+
+        for (let slot of slots) {
+          for (let i = 0; i < slot.span; i++) {
+            const pos = (slot.row - 1) * 4 + (slot.start - 1 + i);
+            used.add(pos);
+          }
+
+          const div = document.createElement("div");
+          div.className = "tv";
+          div.style.gridColumn = `${slot.start} / span ${slot.span}`;
+          div.style.gridRow = slot.row;
+          const link = urls[slot.id] || "about:blank";
+
+          div.innerHTML = `<iframe id="frame-${slot.id}" src="${link}"></iframe>`;
+          wall.appendChild(div);
+
+          if (timers[slot.id]) clearInterval(timers[slot.id]);
+          if (reloads[slot.id] > 0) {
+            timers[slot.id] = setInterval(() => {
+              const f = document.getElementById(`frame-${slot.id}`);
+              if (f) f.src = urls[slot.id];
+            }, reloads[slot.id] * 1000);
+          }
+        }
+
+        for (let i = 0; i < 8; i++) {
+          if (used.has(i)) continue;
+          const row = Math.floor(i / 4) + 1;
+          const col = (i % 4) + 1;
+          const id = `tv${i + 1}`;
+          const div = document.createElement("div");
+          div.className = "tv";
+          div.style.gridColumn = col;
+          div.style.gridRow = row;
+          const link = urls[id] || "about:blank";
+
+          div.innerHTML = `<iframe id="frame-${id}" src="${link}"></iframe>`;
+          wall.appendChild(div);
+
+          if (timers[id]) clearInterval(timers[id]);
+          if (reloads[id] > 0) {
+            timers[id] = setInterval(() => {
+              const f = document.getElementById(`frame-${id}`);
+              if (f) f.src = urls[id];
+            }, reloads[id] * 1000);
+          }
+        }
+      }
+
+      renderWall();
+    </script>
+  </body>
+</html>
